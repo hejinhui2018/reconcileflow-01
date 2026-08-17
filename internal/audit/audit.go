@@ -13,12 +13,12 @@ type Action string
 
 const (
 	ActionImported     Action = "imported"
-	ActionQuarantined   Action = "quarantined"
-	ActionDeduplicated  Action = "deduplicated"
-	ActionMatched       Action = "matched"
-	ActionReviewed      Action = "reviewed"
-	ActionCheckpointed  Action = "checkpointed"
-	ActionSummarized    Action = "summarized"
+	ActionQuarantined  Action = "quarantined"
+	ActionDeduplicated Action = "deduplicated"
+	ActionMatched      Action = "matched"
+	ActionReviewed     Action = "reviewed"
+	ActionCheckpointed Action = "checkpointed"
+	ActionSummarized   Action = "summarized"
 )
 
 // Entry is a single audit record.

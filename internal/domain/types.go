@@ -24,7 +24,7 @@ type OrderID string
 func (m MerchantID) String() string { return string(m) }
 func (p Provider) String() string   { return string(p) }
 func (r RecordID) String() string   { return string(r) }
-func (o OrderID) String() string     { return string(o) }
+func (o OrderID) String() string    { return string(o) }
 
 // Scope identifies a (merchant, provider) boundary used by deduplication and
 // checkpointing so that retried imports never cross merchant or provider lines.

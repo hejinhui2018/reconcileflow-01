@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"reconcileflow/internal/audit"
 	"reconcileflow/internal/checkpoint"
@@ -15,6 +14,7 @@ import (
 	"reconcileflow/internal/domain"
 	"reconcileflow/internal/matcher"
 	"reconcileflow/internal/normalizer"
+	"reconcileflow/internal/paging"
 	"reconcileflow/internal/parser"
 	"reconcileflow/internal/quarantine"
 	"reconcileflow/internal/review"
@@ -43,27 +43,14 @@ func batchScope(raw []parser.RawRecord) (domain.MerchantID, domain.Provider, err
 }
 
 // resumeFrom returns the cursor to resume from for the scope, if a checkpoint
-// exists.
-func resumeFrom(cp *checkpoint.Store, mid domain.MerchantID, p domain.Provider) pagingCursor {
+// exists. When no checkpoint exists a zero cursor is returned so that paging
+// starts from the beginning of the stream.
+func resumeFrom(cp *checkpoint.Store, mid domain.MerchantID, p domain.Provider) paging.Cursor {
 	c, ok := cp.Load(mid, p)
 	if !ok {
-		return pagingCursor{}
+		return paging.Cursor{}
 	}
-	return pagingCursor{c.Cursor}
-}
-
-// pagingCursor is a local alias to avoid an import cycle helper; it wraps the
-// paging.Cursor used for resumption.
-type pagingCursor struct {
-	cursor
-}
-
-// cursor is re-exported here only to satisfy the alias without a direct import
-// in this file; the real type lives in the paging package and is used via
-// ensureDependencies and the importer.
-type cursor = struct {
-	OccurredAt time.Time
-	RecordID   domain.RecordID
+	return c.Cursor
 }
 
 // stringSet is a small concurrency-safe set of strings used to deduplicate

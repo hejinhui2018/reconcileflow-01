@@ -30,20 +30,26 @@ type OrderSource interface {
 // Dependencies are the collaborators the importer drives. Nil fields are
 // replaced with sensible defaults by New.
 type Dependencies struct {
-	Normalizer  *normalizer.Normalizer
-	Validator   *validator.Validator
-	Matcher     *matcher.Matcher
-	Quarantine  *quarantine.Store
-	Dedup       *dedup.Store
-	Checkpoint  *checkpoint.Store
-	Audit       *audit.Store
-	Review      *review.Store
-	Orders      OrderSource
-	Clock       clock.Clock
+	Normalizer *normalizer.Normalizer
+	Validator  *validator.Validator
+	Matcher    *matcher.Matcher
+	Quarantine *quarantine.Store
+	Dedup      *dedup.Store
+	Checkpoint *checkpoint.Store
+	Audit      *audit.Store
+	Review     *review.Store
+	Orders     OrderSource
+	Clock      clock.Clock
 	// PageSize limits how many records are committed per Import call. A zero
 	// value commits all records in a single call. A positive value enables
 	// resumable paging: successive calls resume from the saved checkpoint.
 	PageSize int
+
+	// quarantineSeen deduplicates quarantined rows across import attempts so
+	// that the same malformed row is not recorded twice in the quarantine
+	// store or audit trail. It is always initialized by New; callers should
+	// leave it nil.
+	quarantineSeen *stringSet
 }
 
 // Importer runs the reconciliation workflow for settlement batches.
@@ -101,14 +107,16 @@ func (im *Importer) Import(format parser.Format, data []byte) (*Outcome, error) 
 		rec, err := im.deps.Normalizer.Normalize(r)
 		if err != nil {
 			reason := asReason(err)
-			im.addQuarantine(scope, i, r, reason, now)
-			out.Quarantined = append(out.Quarantined, quarantine.Entry{Index: i, Raw: r, Reason: reason})
+			if im.addQuarantine(scope, i, r, reason, now) {
+				out.Quarantined = append(out.Quarantined, quarantine.Entry{Index: i, Raw: r, Reason: reason})
+			}
 			continue
 		}
 		if err := im.deps.Validator.Validate(rec); err != nil {
 			reason := asReason(err)
-			im.addQuarantine(scope, i, r, reason, now)
-			out.Quarantined = append(out.Quarantined, quarantine.Entry{Index: i, Raw: r, Reason: reason})
+			if im.addQuarantine(scope, i, r, reason, now) {
+				out.Quarantined = append(out.Quarantined, quarantine.Entry{Index: i, Raw: r, Reason: reason})
+			}
 			continue
 		}
 		valid = append(valid, rec)
@@ -137,8 +145,19 @@ func (im *Importer) Import(format parser.Format, data []byte) (*Outcome, error) 
 	orders := im.deps.Orders.ByMerchant(mid)
 	results := im.deps.Matcher.Match(out.Records, orders)
 	out.MatchResults = results
+	recordByID := make(map[domain.RecordID]domain.Record, len(out.Records))
+	for _, r := range out.Records {
+		recordByID[r.ID] = r
+	}
 	for _, r := range results {
-		auditRecord(im.deps.Audit, scope, domain.Record{ID: r.RecordID, OccurredAt: now},
+		// Use the settlement record's own occurred_at so the audit trail
+		// reflects the event time of the underlying record, not the import
+		// time. Missing orders have no record and keep a zero time.
+		var occ time.Time
+		if rec, ok := recordByID[r.RecordID]; ok {
+			occ = rec.OccurredAt
+		}
+		auditRecord(im.deps.Audit, scope, domain.Record{ID: r.RecordID, OccurredAt: occ},
 			audit.ActionMatched, now, fmt.Sprintf("%s ref=%s", r.Class, r.OrderRef))
 	}
 
@@ -171,24 +190,23 @@ func (im *Importer) Import(format parser.Format, data []byte) (*Outcome, error) 
 		len(out.Records), len(out.Quarantined), out.Deduplicated, len(cases))
 	auditEntry(im.deps.Audit, scope, audit.ActionSummarized, now, "summary rendered")
 	out.Audit = im.deps.Audit.All()
-	out.Done = len(page) < im.deps.PageSize || im.deps.PageSize == 0
-	if im.deps.PageSize == 0 {
-		out.Done = true
-	}
+	out.Done = im.deps.PageSize == 0 || len(page) < im.deps.PageSize
 	return out, nil
 }
 
 // addQuarantine appends a quarantined entry, deduplicating retries so that the
-// same malformed row is not recorded twice across import attempts.
-func (im *Importer) addQuarantine(scope domain.Scope, index int, raw parser.RawRecord, reason domain.Reason, now time.Time) {
+// same malformed row is not recorded twice across import attempts. It returns
+// true when the entry was newly recorded and false when it was already seen.
+func (im *Importer) addQuarantine(scope domain.Scope, index int, raw parser.RawRecord, reason domain.Reason, now time.Time) bool {
 	key := quarantineFingerprint(scope, raw)
 	if im.deps.quarantineSeen.Has(key) {
-		return
+		return false
 	}
 	im.deps.quarantineSeen.Add(key)
 	e := quarantine.Entry{Index: index, Raw: raw, Reason: reason}
 	im.deps.Quarantine.Add(e)
 	auditEntry(im.deps.Audit, scope, audit.ActionQuarantined, now, reason.Error())
+	return true
 }
 
 // auditEntry writes a scope-level (non-record) audit entry.

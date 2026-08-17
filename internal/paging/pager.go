@@ -47,10 +47,3 @@ func LastCursor(records []domain.Record) (Cursor, bool) {
 	}
 	return CursorFor(records[len(records)-1]), true
 }
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
