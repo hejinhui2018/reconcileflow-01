@@ -22,11 +22,29 @@ type Store struct {
 // NewStore returns an empty Store.
 func NewStore() *Store { return &Store{data: make(map[key]Checkpoint)} }
 
-// Save records the checkpoint for a scope, replacing any previous value.
+// Save records the checkpoint for a scope, but only advances it: a cursor that
+// is behind the stored one is ignored so out-of-order workers cannot regress
+// progress, and at the same cursor the larger processed count wins. This keeps
+// different merchant/provider scopes isolated while remaining concurrency-safe.
 func (s *Store) Save(c Checkpoint) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[key{c.MerchantID, c.Provider}] = c
+	k := key{c.MerchantID, c.Provider}
+	if cur, ok := s.data[k]; ok {
+		switch cmp := c.Cursor.Compare(cur.Cursor); {
+		case cmp > 0:
+			// New cursor is further along; advance.
+		case cmp == 0:
+			// Same cursor: keep the larger count to avoid regressing progress.
+			if c.Count <= cur.Count {
+				return
+			}
+		default:
+			// New cursor is behind the stored one; ignore it.
+			return
+		}
+	}
+	s.data[k] = c
 }
 
 // Load returns the checkpoint for a scope, if any.
