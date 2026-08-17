@@ -1,0 +1,5 @@
+{"records": [
+  {"record_id": "TXN-2001", "merchant_id": "m_acme", "provider": "adyen", "order_ref": "REF-A1001", "amount": "25.00", "currency": "USD", "occurred_at": "2026-07-01T11:00:00Z"},
+  {"record_id": "TXN-2002", "merchant_id": "m_acme", "provider": "adyen", "order_ref": "REF-A1004", "amount": "12.00", "currency": "USD", "occurred_at": "2026-07-04T11:00:00Z"},
+  {"record_id": "TXN-2003", "merchant_id": "m_acme", "provider": "adyen", "order_ref": "REF-A2002", "amount": "7.50", "currency": "USD", "occurred_at": "2026-07-09T11:00:00Z"}
+]}

@@ -1,0 +1,9 @@
+record_id,merchant_id,provider,order_ref,amount,currency,occurred_at
+TXN-0001,m_acme,stripe,ref-a1001,25.00,USD,2026-07-01T11:00:00Z
+TXN-0002,m_acme,stripe,ref-a1002,19.99,USD,2026-07-02T11:00:00Z
+TXN-0003,m_acme,stripe,ref-a1003,50.00,USD,2026-07-03T11:00:00Z
+TXN-0003,m_acme,stripe,ref-a1003,50.00,USD,2026-07-03T11:30:00Z
+TXN-0004,m_acme,stripe,ref-a1004,12.50,USD,2026-07-04T11:00:00Z
+TXN-0005,m_acme,stripe,ref-a1006,42.00,USD,2026-07-06T11:00:00Z
+,m_acme,stripe,ref-a1007,99.00,USD,2026-07-07T11:00:00Z
+TXN-0008,m_acme,stripe,ref-a1008,abc,USD,2026-07-08T11:00:00Z

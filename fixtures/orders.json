@@ -1,0 +1,7 @@
+[
+  {"id": "ORD-1001", "merchant_id": "m_acme", "order_ref": "REF-A1001", "amount_minor": 2500, "currency": "USD", "created_at": "2026-07-01T10:00:00Z"},
+  {"id": "ORD-1002", "merchant_id": "m_acme", "order_ref": "REF-A1002", "amount_minor": 1999, "currency": "USD", "created_at": "2026-07-02T10:00:00Z"},
+  {"id": "ORD-1003", "merchant_id": "m_acme", "order_ref": "REF-A1003", "amount_minor": 5000, "currency": "USD", "created_at": "2026-07-03T10:00:00Z"},
+  {"id": "ORD-1004", "merchant_id": "m_acme", "order_ref": "REF-A1004", "amount_minor": 1200, "currency": "USD", "created_at": "2026-07-04T10:00:00Z"},
+  {"id": "ORD-1005", "merchant_id": "m_acme", "order_ref": "REF-A1005", "amount_minor": 8800, "currency": "USD", "created_at": "2026-07-05T10:00:00Z"}
+]
