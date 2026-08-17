@@ -22,11 +22,21 @@ type Store struct {
 // NewStore returns an empty Store.
 func NewStore() *Store { return &Store{data: make(map[key]Checkpoint)} }
 
-// Save records the checkpoint for a scope, replacing any previous value.
+// Save records the checkpoint for a scope. Progress is monotonic: an
+// out-of-order worker cannot replace a later cursor with an earlier one, and
+// repeated saves at the same cursor cannot reduce the processed count.
 func (s *Store) Save(c Checkpoint) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data[key{c.MerchantID, c.Provider}] = c
+
+	k := key{c.MerchantID, c.Provider}
+	if current, ok := s.data[k]; ok {
+		order := c.Cursor.Compare(current.Cursor)
+		if order < 0 || (order == 0 && c.Count < current.Count) {
+			return
+		}
+	}
+	s.data[k] = c
 }
 
 // Load returns the checkpoint for a scope, if any.

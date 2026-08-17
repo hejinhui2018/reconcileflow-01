@@ -56,3 +56,57 @@ func TestStoreDifferentScopes(t *testing.T) {
 		t.Errorf("p2 count = %d", c.Count)
 	}
 }
+
+func TestStoreSaveKeepsFurthestCursorWhenWorkersFinishOutOfOrder(t *testing.T) {
+	s := NewStore()
+	stamp := time.Date(2026, 8, 17, 9, 30, 0, 0, time.UTC)
+	newerSaved := make(chan struct{})
+	done := make(chan struct{})
+
+	go func() {
+		s.Save(Checkpoint{
+			MerchantID: "merchant-a",
+			Provider:   "stripe",
+			Cursor:     paging.Cursor{OccurredAt: stamp, RecordID: "record-003"},
+			Count:      3,
+		})
+		close(newerSaved)
+	}()
+	go func() {
+		<-newerSaved
+		s.Save(Checkpoint{
+			MerchantID: "merchant-a",
+			Provider:   "stripe",
+			Cursor:     paging.Cursor{OccurredAt: stamp, RecordID: "record-002"},
+			Count:      2,
+		})
+		close(done)
+	}()
+	<-done
+
+	got, ok := s.Load("merchant-a", "stripe")
+	if !ok {
+		t.Fatal("checkpoint not found")
+	}
+	if got.Cursor.RecordID != "record-003" || got.Count != 3 {
+		t.Fatalf("checkpoint regressed to %+v", got)
+	}
+}
+
+func TestStoreSaveDoesNotReduceCountAtSameCursor(t *testing.T) {
+	s := NewStore()
+	cursor := paging.Cursor{
+		OccurredAt: time.Date(2026, 8, 17, 10, 0, 0, 0, time.UTC),
+		RecordID:   "record-010",
+	}
+	s.Save(Checkpoint{MerchantID: "merchant-a", Provider: "adyen", Cursor: cursor, Count: 10})
+	s.Save(Checkpoint{MerchantID: "merchant-a", Provider: "adyen", Cursor: cursor, Count: 9})
+
+	got, ok := s.Load("merchant-a", "adyen")
+	if !ok {
+		t.Fatal("checkpoint not found")
+	}
+	if got.Count != 10 {
+		t.Fatalf("checkpoint count regressed to %d", got.Count)
+	}
+}
